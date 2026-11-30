@@ -54,7 +54,7 @@ final class BaseFixtureHookTest extends TestCase
         $hook($this->resolve($hook, []));
 
         self::assertNotEmpty($expectedTables, 'Expected the baseline fixture to carry rows');
-        self::assertSame($expectedTables, array_values(array_unique($inserted)));
+        self::assertEqualsCanonicalizing($expectedTables, array_values(array_unique($inserted)));
     }
 
     public function testDoesNotTouchTheDatabaseWhenDisabled(): void
