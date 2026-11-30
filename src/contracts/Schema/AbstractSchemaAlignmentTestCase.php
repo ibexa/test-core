@@ -48,7 +48,7 @@ use Ibexa\Contracts\Test\Core\IbexaKernelTestCase;
  */
 abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
 {
-    private const MIGRATIONS_TABLE = 'doctrine_migration_versions';
+    private const MIGRATIONS_TABLES = ['doctrine_migration_versions', 'ibexa_doctrine_migration_versions'];
 
     final public function testDatabaseMatchesTheSchemaBuilderEventSchema(): void
     {
@@ -98,8 +98,10 @@ abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
     ): array {
         $database = clone $database;
         $declared = clone $declared;
-        if ($database->hasTable(self::MIGRATIONS_TABLE)) {
-            $database->dropTable(self::MIGRATIONS_TABLE);
+        foreach (self::MIGRATIONS_TABLES as $tableName) {
+            if ($database->hasTable($tableName)) {
+                $database->dropTable($tableName);
+            }
         }
 
         self::normalize($database, $platform);
