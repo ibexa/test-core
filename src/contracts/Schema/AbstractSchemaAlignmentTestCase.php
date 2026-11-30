@@ -173,6 +173,9 @@ abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
      * composite primary key, so ezcontentclass.id reads back without it. And DBAL reports every
      * single-column INTEGER PRIMARY KEY as autoincrement, so ezuser.contentobject_id reads back with
      * it. Leaving out composite keys alone would still report the latter.
+     *
+     * SQLite autoincrements only an INTEGER PRIMARY KEY, so DBAL creates an autoincremented BIGINT
+     * column, such as ibexa_messenger_messages.id, as INTEGER, and reads it back as such.
      */
     private static function ignoreAutoincrementOnSqlite(
         Column $column,
@@ -180,6 +183,10 @@ abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
     ): void {
         if (!$platform instanceof SqlitePlatform) {
             return;
+        }
+
+        if ($column->getAutoincrement() && $column->getType()->getName() === Types::BIGINT) {
+            $column->setType(Type::getType(Types::INTEGER));
         }
 
         $column->setAutoincrement(false);
