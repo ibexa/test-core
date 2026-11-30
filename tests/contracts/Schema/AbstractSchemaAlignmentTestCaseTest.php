@@ -164,8 +164,8 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
     }
 
     /**
-     * The declared schema with what the database reads back differently, plus the Doctrine
-     * Migrations versioning table.
+     * The declared schema with what the database reads back differently, plus the application's
+     * and Ibexa's Doctrine Migrations versioning tables.
      *
      * @param callable(Schema): void $readBack
      */
@@ -174,9 +174,11 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         $schema = self::importSchema();
         $readBack($schema);
 
-        $table = $schema->createTable('doctrine_migration_versions');
-        $table->addColumn('version', Types::STRING, ['length' => 191]);
-        $table->setPrimaryKey(['version']);
+        foreach (['doctrine_migration_versions', 'ibexa_doctrine_migration_versions'] as $tableName) {
+            $table = $schema->createTable($tableName);
+            $table->addColumn('version', Types::STRING, ['length' => 191]);
+            $table->setPrimaryKey(['version']);
+        }
 
         return $schema;
     }
