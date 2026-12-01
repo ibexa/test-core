@@ -86,6 +86,21 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         );
     }
 
+    public function testStillComparesAnImmutableDateTimeTz(): void
+    {
+        $database = self::createDatabaseSchema(static function (Schema $schema): void {
+            self::readBackAsDateTime($schema->getTable('alignment_immutable_datetimetz')->getColumn('created_at'));
+        });
+
+        self::assertSame(
+            [
+                'ALTER TABLE alignment_immutable_datetimetz CHANGE created_at created_at DATETIME NOT NULL '
+                . "COMMENT '(DC2Type:datetimetz_immutable)'",
+            ],
+            $this->getReportedStatements($database, self::importSchema(), new MySQL80Platform())
+        );
+    }
+
     /**
      * Each database schema is the declared one as that platform reads it back.
      *

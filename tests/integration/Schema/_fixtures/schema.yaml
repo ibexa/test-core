@@ -25,3 +25,8 @@ tables:
             id: { type: integer, nullable: false, options: { autoincrement: true } }
         fields:
             created_at: { type: datetimetz, nullable: false }
+    alignment_immutable_datetimetz:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            created_at: { type: datetimetz_immutable, nullable: false }

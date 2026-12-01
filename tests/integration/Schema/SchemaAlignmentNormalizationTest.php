@@ -75,5 +75,6 @@ final class SchemaAlignmentNormalizationTest extends IbexaKernelTestCase
         yield 'index prefix length' => ['alignment_prefix_length', ['mysql', 'postgresql', 'sqlite']];
         yield 'string longer than VARCHAR allows' => ['alignment_long_string', ['sqlite']];
         yield 'datetimetz without a time zone type' => ['alignment_datetimetz', ['mysql', 'sqlite']];
+        yield 'datetimetz_immutable, read back by its type comment' => ['alignment_immutable_datetimetz', []];
     }
 }
