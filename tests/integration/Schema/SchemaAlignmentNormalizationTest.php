@@ -72,6 +72,7 @@ final class SchemaAlignmentNormalizationTest extends IbexaKernelTestCase
     {
         yield 'autoincrement on a composite primary key' => ['alignment_composite_key', ['postgresql', 'sqlite']];
         yield 'INTEGER primary key without autoincrement' => ['alignment_integer_key', ['sqlite']];
+        yield 'BIGINT primary key with autoincrement' => ['alignment_bigint_key', ['sqlite']];
         yield 'index prefix length' => ['alignment_prefix_length', ['mysql', 'postgresql', 'sqlite']];
         yield 'string longer than VARCHAR allows' => ['alignment_long_string', ['sqlite']];
         yield 'datetimetz without a time zone type' => ['alignment_datetimetz', ['mysql', 'sqlite']];
