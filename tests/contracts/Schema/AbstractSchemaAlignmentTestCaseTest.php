@@ -99,6 +99,21 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         );
     }
 
+    public function testStillComparesAnImmutableDateTimeTz(): void
+    {
+        $database = self::createDatabaseSchema(static function (Schema $schema): void {
+            self::readBackAsDateTime($schema->getTable('alignment_immutable_datetimetz')->getColumn('created_at'));
+        });
+
+        self::assertSame(
+            [
+                'ALTER TABLE alignment_immutable_datetimetz CHANGE created_at created_at DATETIME NOT NULL '
+                . "COMMENT '(DC2Type:datetimetz_immutable)'",
+            ],
+            $this->getReportedStatements($database, self::importSchema(), new MySQL80Platform())
+        );
+    }
+
     /**
      * Each database schema is the declared one as that platform reads it back.
      *
@@ -108,6 +123,7 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
     {
         $mariadb = static function (Schema $schema): void {
             self::setIndexLengths($schema->getTable('alignment_prefix_length'), 'alignment_prefix_length_name', [191]);
+            self::readBackAsDateTime($schema->getTable('alignment_datetimetz')->getColumn('created_at'));
         };
         yield 'MariaDB' => [new MariaDb1027Platform(), self::createDatabaseSchema($mariadb)];
 
@@ -128,6 +144,7 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
             $schema->getTable('alignment_composite_key')->getColumn('id')->setAutoincrement(false);
             $schema->getTable('alignment_integer_key')->getColumn('id')->setAutoincrement(true);
             self::readBackAsText($schema->getTable('alignment_long_string')->getColumn('description'));
+            self::readBackAsDateTime($schema->getTable('alignment_datetimetz')->getColumn('created_at'));
         };
         yield 'SQLite' => [new SqlitePlatform(), self::createDatabaseSchema($sqlite)];
     }
@@ -204,5 +221,10 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
     private static function readBackAsText(Column $column): void
     {
         $column->setType(Type::getType(Types::TEXT))->setLength(null);
+    }
+
+    private static function readBackAsDateTime(Column $column): void
+    {
+        $column->setType(Type::getType(Types::DATETIME_MUTABLE));
     }
 }
