@@ -92,6 +92,8 @@ final class SchemaAlignmentNormalizationTest extends IbexaKernelTestCase
         yield 'string longer than VARCHAR allows' => ['alignment_long_string', []];
         yield 'default on a text column' => ['alignment_text_default', []];
         yield 'default on a decimal column' => ['alignment_decimal_default', ['mysql', 'mariadb', 'postgresql', 'sqlite']];
+        yield 'datetimetz without a time zone type' => ['alignment_datetimetz', []];
+        yield 'datetimetz_immutable' => ['alignment_immutable_datetimetz', []];
     }
 
     private static function getPlatformName(AbstractPlatform $platform): string
