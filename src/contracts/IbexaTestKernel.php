@@ -21,6 +21,7 @@ use Ibexa\Contracts\Core\Repository;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
 use Ibexa\Contracts\Test\Core\Bootstrapper\Bootstrapper;
 use Ibexa\Contracts\Test\Core\Bootstrapper\HooksExecutorInterface;
+use Ibexa\Contracts\Test\Core\Deprecation\ContainerBuildDeprecationFilter;
 use Ibexa\Tests\Integration\Core\IO\FlysystemTestAdapter;
 use Ibexa\Tests\Integration\Core\IO\FlysystemTestAdapterInterface;
 use JMS\TranslationBundle\JMSTranslationBundle;
@@ -127,6 +128,13 @@ class IbexaTestKernel extends Kernel
     public function getBuildDir(): string
     {
         return sys_get_temp_dir() . '/ibexa-test-kernel-build/' . md5(serialize(getenv())) . md5(static::class);
+    }
+
+    protected function initializeContainer(): void
+    {
+        ContainerBuildDeprecationFilter::forInstalledVendors()->run(function (): void {
+            parent::initializeContainer();
+        });
     }
 
     public function registerBundles(): iterable
