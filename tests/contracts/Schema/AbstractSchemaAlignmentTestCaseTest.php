@@ -114,6 +114,19 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         );
     }
 
+    public function testStillComparesABigintWithoutAutoincrement(): void
+    {
+        $declared = self::importSchema();
+        $declared->getTable('alignment_bigint_key')->getColumn('id')->setAutoincrement(false);
+        $database = self::importSchema();
+        self::readBackAsInteger($database->getTable('alignment_bigint_key')->getColumn('id'));
+
+        self::assertContains(
+            'CREATE TABLE alignment_bigint_key (id BIGINT NOT NULL, PRIMARY KEY(id))',
+            $this->getReportedStatements($database, $declared, new SqlitePlatform())
+        );
+    }
+
     /**
      * Each database schema is the declared one as that platform reads it back.
      *
@@ -143,6 +156,7 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
             self::setIndexLengths($schema->getTable('alignment_prefix_length'), 'alignment_prefix_length_name', [null]);
             $schema->getTable('alignment_composite_key')->getColumn('id')->setAutoincrement(false);
             $schema->getTable('alignment_integer_key')->getColumn('id')->setAutoincrement(true);
+            self::readBackAsInteger($schema->getTable('alignment_bigint_key')->getColumn('id'));
             self::readBackAsText($schema->getTable('alignment_long_string')->getColumn('description'));
             self::readBackAsDateTime($schema->getTable('alignment_datetimetz')->getColumn('created_at'));
         };
@@ -226,5 +240,10 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
     private static function readBackAsDateTime(Column $column): void
     {
         $column->setType(Type::getType(Types::DATETIME_MUTABLE));
+    }
+
+    private static function readBackAsInteger(Column $column): void
+    {
+        $column->setType(Type::getType(Types::INTEGER));
     }
 }
