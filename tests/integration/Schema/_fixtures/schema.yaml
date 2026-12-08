@@ -30,3 +30,6 @@ tables:
             id: { type: integer, nullable: false, options: { autoincrement: true } }
         fields:
             created_at: { type: datetimetz_immutable, nullable: false }
+    alignment_bigint_key:
+        id:
+            id: { type: bigint, nullable: false, options: { autoincrement: true } }
