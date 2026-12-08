@@ -124,6 +124,19 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         );
     }
 
+    public function testStillComparesABigintWithoutAutoincrement(): void
+    {
+        $declared = self::importSchema()->edit();
+        self::setIdAutoincrement($declared, 'alignment_bigint_key', false);
+        $database = self::importSchema()->edit();
+        self::setIdTypeName($database, 'alignment_bigint_key', Types::INTEGER);
+
+        self::assertContains(
+            'CREATE TABLE alignment_bigint_key (id BIGINT NOT NULL, PRIMARY KEY (id))',
+            $this->getReportedStatements($database->create(), $declared->create(), new SQLitePlatform())
+        );
+    }
+
     /**
      * Each database schema is the declared one as that platform reads it back. On SQLite, the table
      * also carries the type comment a baseline created it with.
@@ -156,6 +169,7 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
             self::setRateDefault($schema, '0');
             self::setIdAutoincrement($schema, 'alignment_composite_key', false);
             self::setIdAutoincrement($schema, 'alignment_integer_key', true);
+            self::setIdTypeName($schema, 'alignment_bigint_key', Types::INTEGER);
             self::setBodyComment($schema, '(DC2Type:json)');
         };
         yield 'SQLite' => [new SQLitePlatform(), self::createDatabaseSchema($sqlite)];
@@ -263,6 +277,27 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
                     'id',
                     static function (ColumnEditor $column) use ($autoincrement): void {
                         $column->setAutoincrement($autoincrement);
+                    }
+                );
+            }
+        );
+    }
+
+    /**
+     * @param non-empty-string $tableName
+     */
+    private static function setIdTypeName(
+        SchemaEditor $schema,
+        string $tableName,
+        string $typeName
+    ): void {
+        $schema->modifyTableByUnquotedName(
+            $tableName,
+            static function (TableEditor $table) use ($typeName): void {
+                $table->modifyColumnByUnquotedName(
+                    'id',
+                    static function (ColumnEditor $column) use ($typeName): void {
+                        $column->setTypeName($typeName);
                     }
                 );
             }

@@ -88,6 +88,9 @@ final class SchemaAlignmentNormalizationTest extends IbexaKernelTestCase
     {
         yield 'autoincrement on a composite primary key' => ['alignment_composite_key', ['sqlite']];
         yield 'INTEGER primary key without autoincrement' => ['alignment_integer_key', ['sqlite']];
+        // SQLite reads it back as INTEGER, but DBAL 4 declares both as INTEGER PRIMARY KEY AUTOINCREMENT.
+        // The rule is still needed because ignoreAutoincrementOnSqlite() drops the autoincrement.
+        yield 'BIGINT primary key with autoincrement' => ['alignment_bigint_key', []];
         yield 'index prefix length' => ['alignment_prefix_length', ['postgresql', 'sqlite']];
         yield 'string longer than VARCHAR allows' => ['alignment_long_string', []];
         yield 'default on a text column' => ['alignment_text_default', []];
