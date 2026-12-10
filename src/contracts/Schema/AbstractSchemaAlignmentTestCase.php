@@ -57,7 +57,7 @@ abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
         $connection = $this->getDatabaseConnection();
 
         $statements = self::compareSchemas(
-            $connection->getSchemaManager()->createSchema(),
+            self::readDatabaseSchema($connection),
             $this->getSchemaBuilder()->buildSchema(),
             $connection->getDatabasePlatform()
         );
@@ -85,6 +85,95 @@ abstract class AbstractSchemaAlignmentTestCase extends IbexaKernelTestCase
     protected function getSchemaBuilder(): SchemaBuilderInterface
     {
         return $this->getIbexaTestCore()->getServiceByClassName(SchemaBuilderInterface::class);
+    }
+
+    private static function readDatabaseSchema(Connection $connection): Schema
+    {
+        $schema = $connection->getSchemaManager()->createSchema();
+        if ($connection->getDatabasePlatform() instanceof MySqlPlatform) {
+            self::restoreForeignKeyColumnOrder($connection, $schema);
+        }
+
+        return $schema;
+    }
+
+    /**
+     * DBAL 2 reads a foreign key's columns back without ORDER BY ORDINAL_POSITION. MySQL 8.0.28 lists
+     * them in the key's order anyway, 8.0.46 in the table's, so a composite foreign key whose columns
+     * the table defines in another order, such as ibexa_product_specification_field_version_fk, reads
+     * back with its columns swapped. DBAL then also adds an index for it that the database doesn't
+     * have, as no index there starts with these columns. Both are rebuilt from the key's order.
+     */
+    private static function restoreForeignKeyColumnOrder(
+        Connection $connection,
+        Schema $schema
+    ): void {
+        $storedColumns = self::readStoredForeignKeyColumns($connection);
+        foreach ($schema->getTables() as $table) {
+            $reordered = false;
+            foreach ($table->getForeignKeys() as $foreignKey) {
+                $stored = $storedColumns[strtolower($table->getName() . '.' . $foreignKey->getName())] ?? null;
+                if ($stored === null || $stored['local'] === $foreignKey->getLocalColumns()) {
+                    continue;
+                }
+
+                $table->removeForeignKey($foreignKey->getName());
+                $table->addForeignKeyConstraint(
+                    $foreignKey->getForeignTableName(),
+                    $stored['local'],
+                    $stored['foreign'],
+                    $foreignKey->getOptions(),
+                    $foreignKey->getName()
+                );
+                $reordered = true;
+            }
+
+            if ($reordered) {
+                self::dropIndexesTheDatabaseDoesNotHave($connection, $table);
+            }
+        }
+    }
+
+    /**
+     * @return array<string, array{local: list<string>, foreign: list<string>}>
+     */
+    private static function readStoredForeignKeyColumns(Connection $connection): array
+    {
+        /**
+         * @var list<array{
+         *     TABLE_NAME: string,
+         *     CONSTRAINT_NAME: string,
+         *     COLUMN_NAME: string,
+         *     REFERENCED_COLUMN_NAME: string,
+         * }> $rows
+         */
+        $rows = $connection->fetchAllAssociative(
+            'SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_COLUMN_NAME'
+            . ' FROM information_schema.KEY_COLUMN_USAGE'
+            . ' WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL'
+            . ' ORDER BY ORDINAL_POSITION'
+        );
+
+        $storedColumns = [];
+        foreach ($rows as $row) {
+            $key = strtolower($row['TABLE_NAME'] . '.' . $row['CONSTRAINT_NAME']);
+            $storedColumns[$key]['local'][] = $row['COLUMN_NAME'];
+            $storedColumns[$key]['foreign'][] = $row['REFERENCED_COLUMN_NAME'];
+        }
+
+        return $storedColumns;
+    }
+
+    private static function dropIndexesTheDatabaseDoesNotHave(
+        Connection $connection,
+        Table $table
+    ): void {
+        $databaseIndexes = $connection->getSchemaManager()->listTableIndexes($table->getName());
+        foreach ($table->getIndexes() as $index) {
+            if (!isset($databaseIndexes[strtolower($index->getName())])) {
+                $table->dropIndex($index->getName());
+            }
+        }
     }
 
     /**

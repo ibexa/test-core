@@ -33,3 +33,17 @@ tables:
     alignment_bigint_key:
         id:
             id: { type: bigint, nullable: false, options: { autoincrement: true } }
+    alignment_composite_foreign_key:
+        id:
+            id: { type: integer, nullable: false, options: { autoincrement: true } }
+        fields:
+            key_version: { type: integer, nullable: false }
+            key_id: { type: integer, nullable: false }
+        uniqueConstraints:
+            alignment_composite_foreign_key_uidx: { fields: [key_id, key_version] }
+        foreignKeys:
+            alignment_composite_foreign_key_fk:
+                foreignTable: alignment_composite_key
+                foreignFields: [id, version]
+                fields: [key_id, key_version]
+                options: { onDelete: CASCADE }

@@ -32,6 +32,10 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
 {
     private const SCHEMA_FILE = __DIR__ . '/../../integration/Schema/_fixtures/schema.yaml';
 
+    private const COMPOSITE_FOREIGN_KEY_TABLE = 'alignment_composite_foreign_key';
+
+    private const COMPOSITE_FOREIGN_KEY = 'alignment_composite_foreign_key_fk';
+
     /**
      * @dataProvider provideDatabasesReadBackDifferently
      */
@@ -114,6 +118,38 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
         );
     }
 
+    public function testRestoresTheForeignKeyColumnOrderMySqlStores(): void
+    {
+        $database = self::createDatabaseSchema(static function (Schema $schema): void {
+            self::readBackWithSwappedForeignKeyColumns($schema->getTable(self::COMPOSITE_FOREIGN_KEY_TABLE));
+        });
+
+        self::assertSame([], $this->getReportedStatements(
+            $database,
+            self::importSchema(),
+            new MySQL80Platform(),
+            self::getStoredForeignKeyColumns([['key_id', 'id'], ['key_version', 'version']])
+        ));
+    }
+
+    public function testStillReportsForeignKeyColumnsMySqlStoresInAnotherOrder(): void
+    {
+        $database = self::createDatabaseSchema(static function (Schema $schema): void {
+            self::readBackWithSwappedForeignKeyColumns($schema->getTable(self::COMPOSITE_FOREIGN_KEY_TABLE));
+        });
+
+        self::assertContains(
+            'ALTER TABLE alignment_composite_foreign_key ADD CONSTRAINT alignment_composite_foreign_key_fk '
+            . 'FOREIGN KEY (key_id, key_version) REFERENCES alignment_composite_key (id, version) ON DELETE CASCADE',
+            $this->getReportedStatements(
+                $database,
+                self::importSchema(),
+                new MySQL80Platform(),
+                self::getStoredForeignKeyColumns([['key_version', 'version'], ['key_id', 'id']])
+            )
+        );
+    }
+
     /**
      * Each database schema is the declared one as that platform reads it back.
      *
@@ -146,21 +182,29 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
     }
 
     /**
-     * Runs the test case on a database with the given schema.
+     * Runs the test case on a database with the given schema. The indexes the database has are the
+     * declared ones.
+     *
+     * @param list<array<string, string>> $storedForeignKeyColumns rows of information_schema.KEY_COLUMN_USAGE
      *
      * @return string[]
      */
     private function getReportedStatements(
         Schema $database,
         Schema $declared,
-        AbstractPlatform $platform
+        AbstractPlatform $platform,
+        array $storedForeignKeyColumns = []
     ): array {
         $schemaManager = self::createStub(AbstractSchemaManager::class);
         $schemaManager->method('createSchema')->willReturn($database);
+        $schemaManager->method('listTableIndexes')->willReturnCallback(
+            static fn (string $tableName): array => self::importSchema()->getTable($tableName)->getIndexes()
+        );
 
         $connection = self::createStub(Connection::class);
         $connection->method('getSchemaManager')->willReturn($schemaManager);
         $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->method('fetchAllAssociative')->willReturn($storedForeignKeyColumns);
 
         $schemaBuilder = self::createStub(SchemaBuilderInterface::class);
         $schemaBuilder->method('buildSchema')->willReturn($declared);
@@ -211,6 +255,41 @@ final class AbstractSchemaAlignmentTestCaseTest extends TestCase
             $indexName,
             $index->getFlags(),
             ['lengths' => $lengths] + $index->getOptions()
+        );
+    }
+
+    /**
+     * @param list<array{string, string}> $columns local and referenced column, in the stored order
+     *
+     * @return list<array<string, string>>
+     */
+    private static function getStoredForeignKeyColumns(array $columns): array
+    {
+        return array_map(
+            static fn (array $column): array => [
+                'TABLE_NAME' => self::COMPOSITE_FOREIGN_KEY_TABLE,
+                'CONSTRAINT_NAME' => self::COMPOSITE_FOREIGN_KEY,
+                'COLUMN_NAME' => $column[0],
+                'REFERENCED_COLUMN_NAME' => $column[1],
+            ],
+            $columns
+        );
+    }
+
+    /**
+     * As DBAL 2 reads it back from MySQL 8.0.46, which lists the columns in the table's order, adding an
+     * index for the swapped columns.
+     */
+    private static function readBackWithSwappedForeignKeyColumns(Table $table): void
+    {
+        $foreignKey = $table->getForeignKey(self::COMPOSITE_FOREIGN_KEY);
+        $table->removeForeignKey(self::COMPOSITE_FOREIGN_KEY);
+        $table->addForeignKeyConstraint(
+            $foreignKey->getForeignTableName(),
+            array_reverse($foreignKey->getLocalColumns()),
+            array_reverse($foreignKey->getForeignColumns()),
+            $foreignKey->getOptions(),
+            self::COMPOSITE_FOREIGN_KEY
         );
     }
 
